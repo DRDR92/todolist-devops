@@ -36,6 +36,12 @@ jobs:
           name: helm-package
           path: ./package
 
+      # Multi-node kind clusters exhaust the default inotify limits on the runner
+      - name: Raise inotify limits
+        run: |
+          sudo sysctl fs.inotify.max_user_watches=524288
+          sudo sysctl fs.inotify.max_user_instances=512
+
       - name: Create kind cluster
         uses: helm/kind-action@v1
         with:
