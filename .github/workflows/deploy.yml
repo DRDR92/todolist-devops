@@ -56,6 +56,8 @@ jobs:
         with:
           version: v3.16.4
 
+      # --wait instead of --atomic: the cluster is temporary, so a rollback
+      # gives nothing, and keeping the failed release lets the debug step inspect it
       - name: Helm upgrade --install
         run: |
           helm upgrade --install todoapp ./package/todoapp-*.tgz \
@@ -65,9 +67,17 @@ jobs:
             --set-string secrets.DB_PASSWORD="$DB_PASSWORD" \
             --set-string mysql.secrets.MYSQL_PASSWORD="$DB_PASSWORD" \
             --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD" \
-            --atomic \
+            --wait \
             --timeout 10m
 
       - name: Check pods
         if: always()
         run: kubectl get pods -A -o wide
+
+      - name: Debug on failure
+        if: failure()
+        run: |
+          kubectl describe pod mysql-0 -n mysql
+          kubectl logs mysql-0 -n mysql --previous --tail=50 || true
+          kubectl get events -n mysql --sort-by=.lastTimestamp
+          kubectl logs -n todoapp -l app=todoapp --previous --tail=30 || true
