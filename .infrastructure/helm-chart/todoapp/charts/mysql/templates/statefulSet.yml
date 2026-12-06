@@ -31,15 +31,16 @@ spec:
           mountPath: /docker-entrypoint-initdb.d
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
+        # TCP instead of the socket: the socket path differs between mysql:8.0 builds
         livenessProbe:
           exec:
-            command: ["mysqladmin", "ping"]
+            command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
           initialDelaySeconds: 30
           periodSeconds: 10
           timeoutSeconds: 5
         readinessProbe:
           exec:
-            command: ["mysqladmin", "ping"]
+            command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
           initialDelaySeconds: 5
           periodSeconds: 2
           timeoutSeconds: 1
