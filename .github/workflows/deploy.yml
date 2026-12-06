@@ -1,0 +1,67 @@
+name: deploy
+
+# Deploys the packaged chart from helm-ci to a temporary kind cluster
+# created inside the GitHub runner. The cluster is deleted when the job ends:
+# this checks that the release installs and starts, it is not a permanent environment.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      IMAGE_REPO: ${{ secrets.DOCKERHUB_USERNAME }}/todoapp
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Build once, deploy many: install the same package that helm-ci tested
+      - name: Download chart package
+        uses: actions/download-artifact@v4
+        with:
+          name: helm-package
+          path: ./package
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          config: cluster.yml
+          cluster_name: kind-${{ inputs.environment }}
+
+      - name: Taint MySQL nodes
+        run: kubectl taint nodes -l app=mysql app=mysql:NoSchedule --overwrite
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - name: Helm upgrade --install
+        run: |
+          helm upgrade --install todoapp ./package/todoapp-*.tgz \
+            --set image.repository="$IMAGE_REPO" \
+            --set-string image.tag="$IMAGE_TAG" \
+            --set-string secrets.SECRET_KEY="$SECRET_KEY" \
+            --set-string secrets.DB_PASSWORD="$DB_PASSWORD" \
+            --set-string mysql.secrets.MYSQL_PASSWORD="$DB_PASSWORD" \
+            --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD" \
+            --atomic \
+            --timeout 10m
+
+      - name: Check pods
+        if: always()
+        run: kubectl get pods -A -o wide

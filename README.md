@@ -1,12 +1,14 @@
 # ToDo App on Kubernetes
 
+[![ci-cd](https://github.com/DRDR92/todolist-devops/actions/workflows/main.yml/badge.svg)](https://github.com/DRDR92/todolist-devops/actions/workflows/main.yml)
+
 Django ToDo application deployed to a local multi-node Kubernetes cluster with Helm.
 
 > The application code is based on an open-source Django ToDo app (MIT License) provided as part of the Mate Academy DevOps course. All infrastructure (Kubernetes manifests, Helm chart, cluster setup) is my own work.
 
 ## Tech stack
 
-Docker · Kubernetes (kind) · Helm · MySQL · Ingress NGINX · Metrics Server · Bash
+Docker · Kubernetes (kind) · Helm · GitHub Actions · MySQL · Ingress NGINX · Metrics Server · Bash
 
 ## Architecture
 
@@ -15,6 +17,17 @@ Docker · Kubernetes (kind) · Helm · MySQL · Ingress NGINX · Metrics Server 
 - **Database:** MySQL StatefulSet (2 replicas) as a Helm sub-chart, with persistent storage
 - **Scheduling:** node affinity, pod anti-affinity, taints and tolerations keep MySQL on dedicated nodes
 - **Security:** RBAC service account with read-only access to secrets; credentials kept out of the repository
+
+## CI/CD (GitHub Actions)
+
+On every push to `main`:
+
+1. **Test and lint:** Django tests with coverage; flake8 fails the build on syntax errors and undefined names, style issues are reported only.
+2. **Build and push image** to Docker Hub, tagged with the commit SHA.
+3. **Lint and package** the Helm chart.
+4. **Deploy:** the same packaged chart and image are installed with `helm upgrade --install --atomic` into a temporary kind cluster created inside the runner. This verifies that the release installs and starts; it is not a permanent environment.
+
+Pull requests run steps 1 and 3 only. Secrets come from the GitHub `development` environment: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `SECRET_KEY`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`.
 
 ## Run locally
 
@@ -48,6 +61,6 @@ bootstrap.sh                 One-command setup
 
 ## Roadmap
 
-- [ ] CI/CD with GitHub Actions: build and push my own Docker image
+- [x] CI/CD with GitHub Actions: test, build and push image, deploy with Helm
 - [x] Move secrets out of values.yaml
 - [ ] Monitoring with Prometheus and Grafana
