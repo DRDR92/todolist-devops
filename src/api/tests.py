@@ -8,7 +8,7 @@ from lists.models import TodoList
 
 class UserTests(APITestCase):
     def setUp(self):
-        User.objects.create_user("test", "test@example.com", "test")
+        self.user = User.objects.create_user("test", "test@example.com", "test")
         self.client.login(username="test", password="test")
 
     def tearDown(self):
@@ -21,7 +21,7 @@ class UserTests(APITestCase):
 
     def test_get_user_if_not_admin(self):
         # get user (test user from setup)
-        get_response = self.client.get("/api/users/{}/".format(1))
+        get_response = self.client.get(f"/api/users/{self.user.pk}/")
         self.assertEqual(get_response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_get_user_if_admin(self):
@@ -29,7 +29,7 @@ class UserTests(APITestCase):
         User.objects.create_superuser("admin", "admin@example.com", "admin")
         self.client.login(username="admin", password="admin")
         # get user (test user from setup)
-        get_response = self.client.get("/api/users/{}/".format(1))
+        get_response = self.client.get(f"/api/users/{self.user.pk}/")
         self.assertEqual(get_response.status_code, status.HTTP_200_OK)
         # check user
         self.assertEqual(get_response.data["username"], "test")
@@ -60,7 +60,6 @@ class TodoListTests(APITestCase):
         self.assertEqual(post_response.status_code, status.HTTP_201_CREATED)
         # get todolist
         todolist_id = post_response.data["id"]
-        self.assertEqual(todolist_id, 1)
         get_response = self.client.get(f"/api/todolists/{todolist_id}/")
         self.assertEqual(get_response.status_code, status.HTTP_200_OK)
         # check todolist
@@ -72,7 +71,7 @@ class TodoListTests(APITestCase):
         self.assertEqual(post_response.status_code, status.HTTP_201_CREATED)
         # make sure the user is logged out
         self.client.logout()
-        response = self.client.get("/api/todolists/1/")
+        response = self.client.get(f"/api/todolists/{post_response.data['id']}/")
         # expect 200, because reading is allowed for everybody
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -147,7 +146,6 @@ class TodoTests(APITestCase):
         self.assertEqual(post_response.status_code, status.HTTP_201_CREATED)
         # get todo
         todo_id = post_response.data["id"]
-        self.assertEqual(todo_id, 1)
         get_response = self.client.get(f"/api/todos/{todo_id}/")
         self.assertEqual(get_response.status_code, status.HTTP_200_OK)
         # check todo
@@ -159,7 +157,7 @@ class TodoTests(APITestCase):
         self.assertEqual(post_response.status_code, status.HTTP_201_CREATED)
         # make sure the user is logged out
         self.client.logout()
-        response = self.client.get("/api/todos/1/")
+        response = self.client.get(f"/api/todos/{post_response.data['id']}/")
         # expect 200, because reading is allowed for everybody
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 

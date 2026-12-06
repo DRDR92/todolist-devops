@@ -14,7 +14,7 @@ class AccountsTests(TestCase):
             "password": "test",
             "password_confirmation": "test",
         }
-        User.objects.create_user("test", "test@example.com", "test")
+        self.user = User.objects.create_user("test", "test@example.com", "test")
 
     def tearDown(self):
         User.objects.get(username="test").delete()
@@ -42,7 +42,7 @@ class AccountsTests(TestCase):
         response = self.client.post(reverse("auth:login"), data=login_data)
         self.assertRedirects(response, "/")
         # user is logged in
-        self.assertEqual(self.client.session["_auth_user_id"], "1")
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
 
     # check if error messages are part of the response
     def test_faulty_login(self):
