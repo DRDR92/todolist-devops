@@ -74,6 +74,7 @@ jobs:
   docker-ci:
     name: Build and push image
     runs-on: ubuntu-latest
+    environment: development
     needs: python-ci
     if: github.event_name == 'push'
     steps:
